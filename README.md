@@ -43,10 +43,10 @@ bits and no parity, so those two settings are not checked on a pty there.
 
 ## Installing
 
-Version 0.1.0 is on Maven Central:
+Version 0.2.0 is on Maven Central (0.1.0 was published as `fs2-serial`, package `fs2.serial`, and is not updated):
 
 ```scala
-libraryDependencies += "io.github.max-peroch" %% "serial4s" % "0.1.0"
+libraryDependencies += "io.github.max-peroch" %% "serial4s" % "0.2.0"
 ```
 
 It is a first release: see the known gaps in `CHANGELOG.md`.

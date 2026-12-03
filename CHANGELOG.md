@@ -2,12 +2,24 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
+The first release as serial4s.
+
 ### Changed
 
 - **Renamed to serial4s.** The artifact is `io.github.max-peroch %% serial4s` (0.1.0 was published
   as `fs2-serial`, which stays on Maven Central and is not updated), the package is `serial4s`
   (was `fs2.serial`), and the repository is `max-peroch/serial4s`. The test environment variables
   are `SERIAL4S_TEST_PORT` and `SERIAL4S_TEST_BAUD` (were `FS2_SERIAL_...`).
+- Updated fs2-io to 3.16.0 and sbt to 2.1.2.
+
+### Known gaps
+
+- **Windows has not been used with a real COM port.** Reads, writes, line settings and unplug are
+  untested on real hardware. Which Windows errors mean "device gone" is a guess.
+- Linux aarch64 has not been run. Linux needs glibc 2.42 or newer.
+- No real USB serial adapter has been tried on any platform from this library's own tests.
 
 ## [0.1.0] - 2026-11-13
 
@@ -63,5 +75,6 @@ First release.
 - No C code, no JNI, no Akka: the C library is called through the Java Foreign Function and
   Memory API.
 
-[Unreleased]: https://github.com/max-peroch/serial4s/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/max-peroch/serial4s/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/max-peroch/serial4s/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/max-peroch/serial4s/releases/tag/v0.1.0
