@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs serial4s's whole test suite on Linux, in Docker.
+# Runs serial4s's whole test suite on Linux, in Docker: the JVM, Scala Native and Scala.js builds.
 #
 # Builds a local image from docker/Dockerfile (this pulls ubuntu:25.10 the first time: run it only
 # if you approve that), then:
@@ -37,8 +37,9 @@ VOLUMES=(
   -v serial4s-ivy:/root/.ivy2
 )
 
-# The same copy of the project for both runs: no build output, no IDE files.
-PREPARE='cp -a /src/. /work/ && cd /work && rm -rf target project/target project/project .idea .bsp'
+# The same copy of the project for both runs: no build output, no IDE files, and node-serialport
+# installed fresh for Linux (no install scripts: its binding ships prebuilt).
+PREPARE='cp -a /src/. /work/ && cd /work && rm -rf target project/target project/project .idea .bsp node_modules && npm ci --ignore-scripts --no-audit --no-fund'
 
 run() {
   docker run --rm -v "$PWD":/src:ro "${VOLUMES[@]}" "$IMAGE" bash -c "$1"

@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Scala Native and Scala.js builds.** The artifact is cross-built (`%%%`).
+  - Scala Native: the same backends as the JVM (POSIX on macOS and Linux, `kernel32` on Windows),
+    through `extern` calls. The calls that wait are `@blocking`, so a garbage collection never
+    waits for a `select`.
+  - Scala.js on Node.js: over node-serialport 13 (`Serial.make`, or `Serial.fromNodeSerialPort`).
+  - Scala.js in a browser: over Web Serial (`Serial.make`, `Serial.requestWebSerialPort` to show
+    the chooser, `Serial.fromWebSerial`, `serial4s.web.WebSerialFilter`).
+- `SystemError.JavaScript(name, message)`: an error a JavaScript library reported, as text.
+
+### Known gaps
+
+- Scala Native has run only on macOS; Linux and Windows run in CI with no port.
+- Web Serial has run only against a fake that follows the specification, never in a browser.
+- node-serialport has run on macOS against its mock, and against the real binding without a device.
+
 ## [0.2.0] - 2026-12-03
 
 The first release as serial4s.

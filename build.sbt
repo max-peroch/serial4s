@@ -13,11 +13,11 @@ ThisBuild / scalafmtOnCompile := true
 ThisBuild / licenses          := Seq(License.Apache2)
 ThisBuild / scalacOptions     := Seq(
   "-Wunused:all",
-  "-Werror",
-  // FFM (java.lang.foreign) is final in JDK 22: this keeps the build off newer-only APIs.
-  "-release",
-  "22"
+  "-Werror"
 )
+
+// Linking a Scala Native binary needs a lot of memory; do one at a time.
+Global / concurrentRestrictions += Tags.limit(NativeTags.Link, 1)
 
 // Checked, in binary compatibility, against the version released before the one being built
 // (`mimaReportBinaryIssues`). There is nothing to compare with until the first release.
@@ -27,7 +27,14 @@ lazy val againstLastRelease = Seq(
     .toSet
 )
 
-lazy val root = rootProject
+// The library is built for the JVM, Scala.js and Scala Native. What every
+// platform shares (the port, the backends over the Posix and Win32 algebras,
+// settings, errors, discovery) is in serial4s/shared; how a platform reaches
+// the operating system is in serial4s/jvm (FFM), serial4s/native and
+// serial4s/js.
+lazy val serial4s = crossProject(JVMPlatform, JSPlatform, NativePlatform)
+  .crossType(CrossType.Full)
+  .in(file("serial4s"))
   .settings(
     againstLastRelease,
     name := "serial4s",
@@ -37,7 +44,11 @@ lazy val root = rootProject
       "org.typelevel" %% "cats-effect-testkit" % "3.7.1" % Test,
       "org.scalameta" %% "munit"               % "1.3.6" % Test,
       "org.typelevel" %% "munit-cats-effect"   % "2.2.1" % Test
-    ),
+    )
+  )
+  .jvmSettings(
+    // FFM (java.lang.foreign) is final in JDK 22: this keeps the build off newer-only APIs.
+    scalacOptions ++= Seq("-release", "22"),
     // FFM needs native access. `deny` makes any missing grant a hard failure, so the tests
     // already run under the strict mode a later JDK is expected to make the default.
     Test / fork := true,
@@ -45,4 +56,25 @@ lazy val root = rootProject
       "--enable-native-access=ALL-UNNAMED",
       "--illegal-native-access=deny"
     )
+  )
+  // What the JVM and Scala Native share: picking the backend, the Win32 layer
+  // over `Kernel32`, and the suites that run against the real calls, reached
+  // through FFM on one and `extern` on the other.
+  .platformsSettings(JVMPlatform, NativePlatform)(
+    Compile / unmanagedSourceDirectories +=
+      baseDirectory.value.getParentFile / "jvm-native" / "src" / "main" / "scala",
+    Test / unmanagedSourceDirectories +=
+      baseDirectory.value.getParentFile / "jvm-native" / "src" / "test" / "scala"
+  )
+  // cats-effect-testkit's scalacheck is built against Scala Native's
+  // test-interface 0.5.8; the plugin brings 0.5.12, of the same 0.5 line.
+  .nativeSettings(
+    libraryDependencySchemes += "org.scala-native" % "test-interface_native0.5_3" % VersionScheme.Always
+  )
+
+lazy val root = rootProject
+  .aggregate(serial4s.jvm, serial4s.js, serial4s.native)
+  .settings(
+    name           := "serial4s-root",
+    publish / skip := true
   )

@@ -1,9 +1,19 @@
 # AGENTS.md
 
-serial4s is a serial port library for Scala 3, on cats-effect and fs2. It replaces
-jSerialComm and akka-serial: it talks to the operating system directly through the Java
-Foreign Function & Memory API (`java.lang.foreign`), with no C code, no JNI and no
-Akka. It targets POSIX (macOS and Linux) first. Windows is out of scope for now.
+serial4s is a serial port library for Scala 3, on cats-effect and fs2, cross-built for the JVM,
+Scala Native and Scala.js. It replaces jSerialComm and akka-serial: it talks to the operating
+system directly, through the Java Foreign Function & Memory API (`java.lang.foreign`) on the JVM
+and through `extern` C calls on Scala Native, with no C code to build, no JNI and no Akka. On
+Scala.js it runs over node-serialport (Node.js) or Web Serial (a browser).
+
+## Layout
+
+`serial4s/` is an sbt `crossProject` (`CrossType.Full`): `shared/` for every platform, `jvm/`,
+`native/` and `js/` for one each, and `jvm-native/` for what the JVM and Scala Native share
+(picking the POSIX or Windows backend, `WindowsLib` over `Kernel32`, and the suites that run
+against the real C calls). The sbt projects are `serial4sJVM`, `serial4sNative` and `serial4sJS`.
+Each platform has its own `ffi` with the same class names and methods (`Syscalls`, `Libc`,
+`Kernel32`), so the code above it is shared.
 
 The style rules are in [`.claude/rules/`](.claude/rules): follow them. They are written
 with concrete `IO`, but the library API is generic in `F[_]` (tagless final): read `IO` in
@@ -21,9 +31,10 @@ in its types, and a mistake is a compile error, not a run-time surprise.
   no `String` for a kind of thing (an errno, a direction), no `Boolean` mode. Name it:
   `ReadOutcome.EndOfFile`, `WaitLimit.Unlimited`, `Wakeup.Retry`, `ErrnoName.EAGAIN`.
 - **Pure functional.** An effect is a value of `F` that does nothing until run. Nothing
-  runs at object initialisation or in a plain method that returns `Unit`. The only impure
-  code is `ffi/Syscalls.scala`, the edge in front of the C library, and it is reached
-  only through the `F`-valued `Posix[F]`. Lifecycles are `Resource`s, released in reverse
+  runs at object initialisation or in a plain method that returns `Unit`. The impure code is
+  the edge in front of the system (`ffi/Syscalls` and `ffi/Kernel32` on the JVM and Scala
+  Native, the JavaScript calls in `node` and `web`), and it is reached only through `F`
+  (`Posix[F]`, `Win32[F]`, `Device[F]`). Lifecycles are `Resource`s, released in reverse
   order of acquisition, never a hand-written `close`. Tests do not mutate: use `Ref`.
 - **fs2 first.** The streaming API is shaped like fs2-io's `Socket` (`read` and `write` are the
   effects; `reads`, `writes` and `duplex` are the stream and the pipes), and built from fs2:
@@ -66,8 +77,14 @@ serial4s.discovery  PortEvent, PortLister, PortWatcher      finding ports
   -> platform, errors, settings
 serial4s.posix      Posix[F], IoBuffer[F], Fd, Selection, WaitLimit, ReadOutcome   the POSIX calls as an algebra
   -> errors, settings
-serial4s.ffi        Libc, Syscalls, SegmentBuffer   the only code that calls into C
-  -> posix, platform, errors, settings
+serial4s.ffi        Libc, Syscalls, Kernel32, WindowsLib, TermiosCodec   the only code that calls
+  -> posix, win32, platform, errors, settings      into C (FFM on the JVM, `extern` on Native);
+                                                   TermiosCodec is the shared, pure arithmetic
+serial4s.node       NodeBackend, NodeDevice, NodeErrors, NodeModules   Scala.js on Node.js:
+  -> interop, backend, errors, settings            node-serialport, found at run time
+serial4s.web        WebSerialBackend, WebSerialDevice, WebSerialNames, WebSerialFilter
+  -> interop, backend, errors, settings            Scala.js in a browser: Web Serial
+serial4s.interop    JsBytes, JsErrors, JsPromises  typed arrays, errors and promises (Scala.js)
 serial4s.platform   Platform, MacOs, Linux, Os, Host, Width, NonStandardRates, NativeUnavailable
                                                    per-OS data: no code
   -> errors, settings
@@ -75,7 +92,9 @@ serial4s.platform   Platform, MacOs, Linux, Os, Host, Width, NonStandardRates, N
 
 Test helpers are in `serial4s.testing`. A test sits in the package of what it tests.
 
-**`java.lang.foreign` lives only in `ffi`** (the tests' `PseudoTerminal` helper aside). `Posix`
+**`java.lang.foreign` and `scala.scalanative.unsafe` live only in `ffi`** (the tests'
+`PseudoTerminal` helpers aside), and `scala.scalajs.js` only in `node`, `web`, `interop` and the JS
+`SerialPlatform`. `Posix`
 hands out an `IoBuffer[F]` instead of a pointer, and `platform` is plain data. Keep it that way:
 a new import of `java.lang.foreign` outside `ffi` is a design error.
 
@@ -94,9 +113,50 @@ volumes. The image has `gcc` for the C programs that print platform constants (r
 part of the build. The first run pulls the base image: never pull or run an image the maintainer
 has not approved.
 
+## Scala Native
+
+The same backends as the JVM, through `@extern` objects (`native/.../ffi/CLib.scala`,
+`WinApi.scala`). Constants and struct layouts come from `Platform`, as on the JVM. What is
+particular:
+
+- **A call that can wait is `@blocking`** (`select`, `open`, `close`, `read`, `write`,
+  `WaitForMultipleObjects`, ...). Scala Native's garbage collector waits for every thread to reach
+  a safepoint; a thread in an unmarked C call never does, and the process aborts after 60 s.
+  `LibcSuite` has a test for it. The overlapped `ReadFile`, `WriteFile` and `CancelIoEx` are not
+  marked: they return at once, and `GetLastError` must survive to the next line.
+- **Link-time choices.** `LinktimeInfo.isMac` picks `select$DARWIN_EXTSN`, and
+  `LinktimeInfo.isWindows` keeps the POSIX calls out of a Windows binary and `kernel32` out of the
+  others. Check with `nm -u` on the test binary after a change, or generate a Windows target's
+  LLVM IR with `nativeConfig ~= (_.withTargetTriple("x86_64-pc-windows-msvc"))` and grep its
+  `declare` lines (then delete `target/out/native0.5`: the objects of the other target stay in the
+  incremental cache and break the next link).
+- C's `long` is declared as `Long` (64-bit targets only), never `CLong`, which is `Size`.
+- The tests need `libraryDependencySchemes` for `test-interface` (cats-effect-testkit's scalacheck
+  is built against 0.5.8): see `build.sbt`.
+
+## Scala.js
+
+- **Node.js.** `NodeBackend` over node-serialport's stream class, read in paused mode, so unread
+  bytes stay in the stream and a cancelled read loses none. `serialport` is never imported
+  statically (a browser build must link without it): `NodeModules` finds it at run time.
+  node-serialport reports errors as text only: `NodeErrors` classifies the exact messages of
+  `@serialport/bindings-cpp` (cite the source file when adding one).
+- **Browser.** `WebSerialBackend` over `navigator.serial`. Check behaviour against the Web Serial
+  specification's source (`index.bs` in WICG/serial; the rendered page needs JavaScript). One
+  `reader.read()` is kept in flight across cancelled reads; a non-fatal read error drops the
+  reader so the next read takes the port's new stream; release cancels the reader and releases
+  both locks before `close()`.
+- JavaScript has one thread: the devices keep plain `var` state that only changes inside one
+  `delay` or one callback. That is the exception to rule 3 for `node` and `web`; `null` is
+  allowed there too, at the JavaScript boundary only.
+- Tests: `NodeBackendSuite` (node-serialport's `SerialPortMock`, plus `ScriptedBinding` for an
+  unplug), `NodeRealBindingSuite` (the real binding, never a device), and `WebSerialBackendSuite`
+  over `FakeWebSerial`, which follows the specification's steps. They need
+  `npm ci --ignore-scripts` (`package.json` pins `serialport`; its binding ships prebuilt).
+
 ## Windows
 
-Written. The suite passes on a Windows CI runner (no COM port); it has never been used with a real port (`backend.windows`, `win32`, `ffi/Kernel32`, `ffi/WindowsLib`; 64-bit only). It is tested over a fake `Win32` and by the opt-in `WindowsPortSuite` (env `SERIAL4S_TEST_PORT`). The design: `Backend`/`Device` are the seam, `ManagedPort` is shared,
+Written, on the JVM and on Scala Native. The suite passes on a Windows CI runner (no COM port); it has never been used with a real port (`backend.windows`, `win32`, `ffi/Kernel32`, `ffi/WindowsLib`; 64-bit only). It is tested over a fake `Win32` and by the opt-in `WindowsPortSuite` (env `SERIAL4S_TEST_PORT`). The design: `Backend`/`Device` are the seam, `ManagedPort` is shared,
 `SystemError.Windows` exists, and `Serial.make` dispatches on `Os`. Nothing in `posix`, `ffi` or `platform` fits Windows: it has handles, not descriptors,
 and overlapped I/O, not `select`. A Windows backend is a new `backend.windows` plus its own calls
 (`CreateFileW`, `Get/SetCommState`, `SetCommTimeouts`, overlapped `ReadFile`/`WriteFile`,
@@ -115,14 +175,16 @@ backend works on hardware until it has run against a real COM port.
 
 1. **OS behaviour.** ALWAYS check termios, `select`, `fcntl` and `flock` behaviour
    against the man pages or POSIX text, and check constants and struct layouts
-   against the platform headers (macOS and Linux differ): print them with a small C
+   against the platform headers (macOS and Linux differ), and JavaScript APIs against their
+   specification or the library's source: print them with a small C
    program built against the SDK, as `platform/MacOs.scala` documents. NEVER write them from
    memory, and never fix a mapping on a guess: run the call and look at the `errno`. Cite the page in the doc comment (`tcsetattr(3)`). If you cannot read the
    part that matters, say so.
 2. **One responsibility per package.** See "Packages" below. The public API is pure Scala
    on cats-effect and fs2. `Syscalls` makes the calls, `Libc[F]` suspends them behind
    `Posix[F]`, and everything above uses only `Posix[F]`, so it is tested with a pure
-   fake. Dependencies point inward only; a new import that closes a cycle is a design
+   fake. Code for one platform goes in that platform's folder; code two platforms share goes in
+   `jvm-native/` or `shared/`, never copied. Dependencies point inward only; a new import that closes a cycle is a design
    error: move the type instead. `java.lang.foreign` belongs in `ffi`: see "Known
    leaks" below for where it still is not.
 3. **Types.** NEVER use `throw`, `null`, `return`, `???` or a Boolean mode flag.
@@ -158,6 +220,8 @@ backend works on hardware until it has run against a real COM port.
    release, not only the happy path.
 7. **Build.** Run `sbt` from the repository root only, and put settings in
    `build.sbt`. Use `-Wunused:all -Werror`. The JDK is 22 or newer (FFM is final).
+   `sbt testFull` runs the three platforms: Scala Native needs clang, Scala.js needs Node.js and
+   `npm ci --ignore-scripts`. NEVER run npm install scripts.
    Forked tests set `--enable-native-access=ALL-UNNAMED`, and a run with
    `--illegal-native-access=deny` must pass. NEVER add sbt-jni or any C build step.
    scalafmt runs on compile and re-wraps lines: read a file again before you edit it twice.
@@ -192,7 +256,7 @@ backend works on hardware until it has run against a real COM port.
 14. **Pinned versions.** Scala stays on 3.9.0 (LTS). Change a pinned version only when
     asked, and say why.
 15. **Releasing.** Push a tag `vX.Y.Z` on `main`: the `publish` job in `ci.yml` runs `sbt ci-release`
-    (sbt-ci-release; the version comes from the tag) once the Linux and macOS jobs pass. It needs
+    (sbt-ci-release; the version comes from the tag) once the Linux, macOS and Windows jobs pass. It needs
     the secrets `PGP_SECRET`, `PGP_PASSPHRASE`, `SONATYPE_USERNAME` and `SONATYPE_PASSWORD`. Move
     the `[Unreleased]` notes in `CHANGELOG.md` under the version first. NEVER tag without being
     asked, and say in the notes that the Windows backend has not been used with a real COM port, until it has.

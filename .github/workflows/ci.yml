@@ -43,6 +43,11 @@ jobs:
       - name: Setup sbt
         uses: sbt/setup-sbt@v1
 
+      - name: Install the Scala.js tests' npm packages
+        # node-serialport, for the Scala.js tests. No install scripts: its
+        # native binding ships prebuilt for macOS, Linux and Windows.
+        run: npm ci --ignore-scripts
+
       - name: Check formatting
         run: sbt "scalafmtSbtCheck;scalafmtCheckAll"
 
@@ -59,9 +64,10 @@ jobs:
         run: sbt mimaReportBinaryIssues
 
   windows:
-    # The Windows backend has never run on Windows. A Windows runner has no COM
-    # port, so the opt-in WindowsPortSuite skips itself (it needs
-    # SERIAL4S_TEST_PORT). This checks that kernel32 loads and binds, and that
+    # The Windows backend has never run on Windows, on the JVM or on Scala
+    # Native. A Windows runner has no COM port, so the opt-in WindowsPortSuite
+    # skips itself (it needs SERIAL4S_TEST_PORT). This checks that kernel32
+    # loads and binds (FFM) or links (Native, with the runner's LLVM), and that
     # the tests that need no port pass there. It cannot check a real port.
     name: Windows (Java 25)
     runs-on: windows-latest
@@ -78,6 +84,11 @@ jobs:
 
       - name: Setup sbt
         uses: sbt/setup-sbt@v1
+
+      - name: Install the Scala.js tests' npm packages
+        # node-serialport, for the Scala.js tests. No install scripts: its
+        # native binding ships prebuilt for macOS, Linux and Windows.
+        run: npm ci --ignore-scripts
 
       - name: Test
         shell: bash

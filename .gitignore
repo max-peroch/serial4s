@@ -51,3 +51,6 @@ build/
 .bloop/
 project/target/
 project/project/
+
+### Node (the Scala.js tests: npm install --ignore-scripts) ###
+node_modules/

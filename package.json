@@ -1,0 +1,8 @@
+{
+  "name": "serial4s-js-tests",
+  "private": true,
+  "description": "What the Scala.js tests need: node-serialport, for its real binding and its mock. The library itself depends on nothing here; a program brings its own serialport.",
+  "devDependencies": {
+    "serialport": "13.0.0"
+  }
+}

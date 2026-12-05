@@ -1,8 +1,21 @@
 # serial4s
 
-A serial port library for Scala 3, on cats-effect and fs2. It talks to the operating
-system directly through the Java Foreign Function & Memory API: no C code, no JNI, no
-Akka, and no jSerialComm.
+A serial port library for Scala 3, on cats-effect and fs2, for the JVM, Scala Native and Scala.js.
+It talks to the operating system directly: through the Java Foreign Function & Memory API on the
+JVM, and through C calls linked into the binary on Scala Native. No C code to build, no JNI, no
+Akka, and no jSerialComm. On Scala.js it runs over node-serialport on Node.js, and over Web Serial
+in a browser.
+
+| Platform | macOS | Linux | Windows |
+|---|---|---|---|
+| JVM (FFM) | tested | tested in Docker | written, CI only |
+| Scala Native | tested | written, CI only | written, CI only |
+| Scala.js on Node.js (node-serialport) | tested | CI only | CI only |
+| Scala.js in a browser (Web Serial) | tested against a fake only | | |
+
+"Tested" means the suite passes against pseudo-terminals; no row has been used with real hardware
+from this library's own tests. "CI only" means the code is there and the CI job runs the suite on
+that system, with no serial port attached.
 
 **Status: early.** macOS (x86_64) is supported and tested. Linux (x86_64 and aarch64) needs
 **glibc 2.42 or newer**: that release made `speed_t` the rate itself, and an older glibc or musl
@@ -37,6 +50,7 @@ bits and no parity, so those two settings are not checked on a pty there.
 ## Planned
 
 - Running the tests on aarch64 Linux and on a real serial adapter.
+- Running the Web Serial backend in a real browser, and Scala Native on Linux and Windows outside CI.
 - Using the Windows backend with a real COM port. It is written (overlapped I/O through `kernel32`),
   tested against a fake, and the suite passes on a Windows CI runner, which has no port. The opt-in
   `WindowsPortSuite` is the first check against hardware. See `AGENTS.md`.
@@ -49,7 +63,12 @@ Version 0.2.0 is on Maven Central (0.1.0 was published as `fs2-serial`, package 
 libraryDependencies += "io.github.max-peroch" %% "serial4s" % "0.2.0"
 ```
 
-It is a first release: see the known gaps in `CHANGELOG.md`.
+It is a first release: see the known gaps in `CHANGELOG.md`. 0.2.0 is JVM only; the Scala Native
+and Scala.js builds are not released yet. Once they are, use `%%%` from a cross project:
+
+```scala
+libraryDependencies += "io.github.max-peroch" %%% "serial4s" % "<version>"
+```
 
 The JVM needs `--enable-native-access=ALL-UNNAMED` (see Requirements).
 
@@ -74,13 +93,19 @@ The public types are in `serial4s` (`Serial`), `serial4s.port` (`SerialPort`),
 `serial4s.settings` (what you choose), `serial4s.errors` (what can go wrong) and
 `serial4s.discovery` (`PortEvent`).
 
-## Testing on Linux
+## Testing
+
+`sbt testFull` runs the JVM, Scala Native and Scala.js suites. Scala Native needs clang, and the
+Scala.js suites need Node.js and node-serialport: run `npm ci --ignore-scripts` first (its binding
+ships prebuilt; no install script is needed).
 
 `docker/test-linux.sh` runs the whole suite on Linux with glibc 2.42, in Docker: it needs a running
 Docker daemon, and the first run pulls `ubuntu:25.10` and downloads the dependencies. The script
 says how to remove what it creates.
 
 ## Requirements
+
+### JVM
 
 JDK 22 or newer. The library calls native code, so the JVM has to be told it may:
 
@@ -91,6 +116,48 @@ JDK 22 or newer. The library calls native code, so the JVM has to be told it may
 Without it, JDK 25 prints a warning on the first native call, and a later JDK is expected to
 refuse. For an executable jar, the manifest attribute `Enable-Native-Access: ALL-UNNAMED`
 does the same.
+
+### Scala Native
+
+Scala Native 0.5, 64-bit only. Linking needs clang (16 or newer is what Scala Native asks for). On
+Linux the same glibc 2.42 requirement holds. The binary is linked for one system: a macOS binary
+has no Windows calls in it, and the other way round.
+
+### Scala.js
+
+**Node.js.** The program depends on node-serialport itself (`npm install serialport`, 13 or
+newer); serial4s finds it at run time from the working directory, and Node 20.16, 22.3 or newer.
+A program that cannot load it that way (an ES module bundle) passes the class in:
+`Serial.fromNodeSerialPort[IO](SerialPort)`. Bytes a cancelled `write` handed over still go out:
+node-serialport cannot take them back.
+
+**Browser.** Web Serial (`navigator.serial`): Chromium browsers. A page sees only the ports the
+user granted it, so ask first, in answer to a click:
+
+```scala
+import cats.effect.IO
+import fs2.Chunk
+import serial4s.Serial
+
+def onClick: IO[Unit] =
+  Serial.make[IO].flatMap {
+    case Left(error)   => IO.println(s"no serial port here: $error")
+    case Right(serial) =>
+      Serial.requestWebSerialPort[IO]().flatMap {
+        case None       => IO.println("no port chosen")
+        case Some(name) => // like "usb:2341:0043"
+          serial.open(name).use {
+            case Right(port) => port.write(Chunk.array("AT\r".getBytes)).void
+            case Left(error) => IO.println(s"cannot open $name: $error")
+          }
+      }
+  }
+```
+
+Web Serial has no 5 or 6 data bits and no software flow control (`OpenError.InvalidSettings`), and
+cannot tell "another program has the port" from other failures (`OpenError.Io` with the browser's
+`NetworkError`). A port has no path: `list` names the granted ports `usb:<vendor>:<product>`,
+`bluetooth:<uuid>` or `serial`, numbered `#2`, `#3` when the same.
 
 ## Inspiration
 
