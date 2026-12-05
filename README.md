@@ -8,9 +8,9 @@ in a browser.
 
 | Platform | macOS | Linux | Windows |
 |---|---|---|---|
-| JVM (FFM) | tested | tested in Docker | written, CI only |
-| Scala Native | tested | written, CI only | written, CI only |
-| Scala.js on Node.js (node-serialport) | tested | CI only | CI only |
+| JVM (FFM) | tested | tested in Docker | CI only |
+| Scala Native | tested | tested in Docker | CI only |
+| Scala.js on Node.js (node-serialport) | tested | tested in Docker | CI only |
 | Scala.js in a browser (Web Serial) | tested against a fake only | | |
 
 "Tested" means the suite passes against pseudo-terminals; no row has been used with real hardware
@@ -57,18 +57,15 @@ bits and no parity, so those two settings are not checked on a pty there.
 
 ## Installing
 
-Version 0.2.0 is on Maven Central (0.1.0 was published as `fs2-serial`, package `fs2.serial`, and is not updated):
+Version 0.3.0 is on Maven Central for the JVM, Scala Native and Scala.js (0.1.0 was published as
+`fs2-serial`, package `fs2.serial`, and is not updated):
 
 ```scala
-libraryDependencies += "io.github.max-peroch" %% "serial4s" % "0.2.0"
+libraryDependencies += "io.github.max-peroch" %% "serial4s" % "0.3.0"  // JVM
+libraryDependencies += "io.github.max-peroch" %%% "serial4s" % "0.3.0" // a cross project
 ```
 
-It is a first release: see the known gaps in `CHANGELOG.md`. 0.2.0 is JVM only; the Scala Native
-and Scala.js builds are not released yet. Once they are, use `%%%` from a cross project:
-
-```scala
-libraryDependencies += "io.github.max-peroch" %%% "serial4s" % "<version>"
-```
+It is an early release: see the known gaps in `CHANGELOG.md`.
 
 The JVM needs `--enable-native-access=ALL-UNNAMED` (see Requirements).
 

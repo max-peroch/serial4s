@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
+serial4s for Scala Native and Scala.js.
+
 ### Added
 
 - **Scala Native and Scala.js builds.** The artifact is cross-built (`%%%`).
@@ -15,9 +19,14 @@
 
 ### Known gaps
 
-- Scala Native has run only on macOS; Linux and Windows run in CI with no port.
+- **Windows has not been used with a real COM port**, on the JVM or on Scala Native. Its suites
+  pass on a Windows CI runner, which has no port.
+- Scala Native has been run against pseudo-terminals on macOS and Linux, and on a Windows CI
+  runner; never against a real serial adapter.
 - Web Serial has run only against a fake that follows the specification, never in a browser.
-- node-serialport has run on macOS against its mock, and against the real binding without a device.
+- node-serialport has run against its mock, and against the real binding without a device (macOS,
+  Linux, Windows).
+- Linux aarch64 has not been run on any platform.
 
 ## [0.2.0] - 2026-12-03
 
@@ -92,6 +101,7 @@ First release.
 - No C code, no JNI, no Akka: the C library is called through the Java Foreign Function and
   Memory API.
 
-[Unreleased]: https://github.com/max-peroch/serial4s/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/max-peroch/serial4s/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/max-peroch/serial4s/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/max-peroch/serial4s/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/max-peroch/serial4s/releases/tag/v0.1.0
