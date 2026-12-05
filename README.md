@@ -127,6 +127,7 @@ has no Windows calls in it, and the other way round.
 
 **Node.js.** The program depends on node-serialport itself (`npm install serialport`, 13 or
 newer); serial4s finds it at run time from the working directory, and Node 20.16, 22.3 or newer.
+On Linux, node-serialport lists ports with `udevadm` (the `udev` package).
 A program that cannot load it that way (an ES module bundle) passes the class in:
 `Serial.fromNodeSerialPort[IO](SerialPort)`. Bytes a cancelled `write` handed over still go out:
 node-serialport cannot take them back.

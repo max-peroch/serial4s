@@ -69,7 +69,17 @@ lazy val serial4s = crossProject(JVMPlatform, JSPlatform, NativePlatform)
   // cats-effect-testkit's scalacheck is built against Scala Native's
   // test-interface 0.5.8; the plugin brings 0.5.12, of the same 0.5 line.
   .nativeSettings(
-    libraryDependencySchemes += "org.scala-native" % "test-interface_native0.5_3" % VersionScheme.Always
+    libraryDependencySchemes += "org.scala-native" % "test-interface_native0.5_3" % VersionScheme.Always,
+    // The Windows CI runner's Visual Studio headers refuse a clang older than
+    // their own release ("STL1000: Unexpected compiler version"); Microsoft's
+    // documented switch lets the runner's LLVM compile Scala Native's runtime.
+    nativeConfig ~= { config =>
+      if (scala.util.Properties.isWin)
+        config.withCompileOptions(
+          _ :+ "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
+        )
+      else config
+    }
   )
 
 lazy val root = rootProject
