@@ -17,7 +17,7 @@ jobs:
     # older one. So the tests run in Docker on Ubuntu 25.10, as they do on a
     # developer machine: format checks, every test as root, then the permission
     # suites as a normal user.
-    name: Linux (glibc 2.42, in Docker)
+    name: Linux (Docker)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,7 +27,7 @@ jobs:
         run: ./docker/test-linux.sh
 
   macos:
-    name: macOS (Java 25)
+    name: macOS
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -69,7 +69,7 @@ jobs:
     # skips itself (it needs SERIAL4S_TEST_PORT). This checks that kernel32
     # loads and binds (FFM) or links (Native, with the runner's LLVM), and that
     # the tests that need no port pass there. It cannot check a real port.
-    name: Windows (Java 25)
+    name: Windows
     runs-on: windows-latest
     steps:
       - name: Checkout
