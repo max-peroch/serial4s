@@ -46,7 +46,8 @@ build/
 ### Scala ###
 .bsp/
 ### Local ###
-.claude/
+.claude/settings.local.json
+.claude/worktrees/
 .metals/
 .bloop/
 project/target/
@@ -54,3 +55,17 @@ project/project/
 
 ### Node (the Scala.js tests: npm install --ignore-scripts) ###
 node_modules/
+
+### SBT ###
+# Simple Build Tool
+# http://www.scala-sbt.org/release/docs/Getting-Started/Directories.html#configuring-version-control
+*.class
+*.log
+.cache
+.history
+.lib/
+dist/*
+lib_managed/
+project/boot/
+project/plugins/project/
+src_managed/
