@@ -1,3 +1,5 @@
+import Dependencies._
+
 ThisBuild / scalaVersion := "3.9.0"
 ThisBuild / organization := "io.github.max-peroch"
 ThisBuild / homepage     := Some(uri("https://github.com/max-peroch/serial4s"))
@@ -39,11 +41,11 @@ lazy val serial4s = crossProject(JVMPlatform, JSPlatform, NativePlatform)
     againstLastRelease,
     name := "serial4s",
     libraryDependencies ++= Seq(
-      "org.typelevel" %% "cats-effect"         % "3.7.1",
-      "co.fs2"        %% "fs2-io"              % "3.16.0",
-      "org.typelevel" %% "cats-effect-testkit" % "3.7.1" % Test,
-      "org.scalameta" %% "munit"               % "1.3.6" % Test,
-      "org.typelevel" %% "munit-cats-effect"   % "2.2.1" % Test
+      catsEffect,
+      fs2Io,
+      catsEffectTestkit,
+      munit,
+      munitCatsEffect
     )
   )
   .jvmSettings(
@@ -67,7 +69,7 @@ lazy val serial4s = crossProject(JVMPlatform, JSPlatform, NativePlatform)
       baseDirectory.value.getParentFile / "jvm-native" / "src" / "test" / "scala"
   )
   // cats-effect-testkit's scalacheck is built against Scala Native's
-  // test-interface 0.5.8; the plugin brings 0.5.12, of the same 0.5 line.
+  // test-interface 0.5.8; the plugin brings a newer one, of the same 0.5 line.
   .nativeSettings(
     libraryDependencySchemes += "org.scala-native" % "test-interface_native0.5_3" % VersionScheme.Always,
     // The Windows CI runner's Visual Studio headers refuse a clang older than
