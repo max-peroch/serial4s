@@ -84,8 +84,38 @@ lazy val serial4s = crossProject(JVMPlatform, JSPlatform, NativePlatform)
     }
   )
 
+// OpenTelemetry for any `Serial`: spans and metrics. The tests read what is recorded
+// through the OpenTelemetry Java SDK's testkit, so they run on the JVM only.
+// No `againstLastRelease` yet: there is no earlier release of this artifact to compare with.
+// Replace `mimaFailOnNoPrevious` by it (as on `serial4s`) once the artifact has been released.
+lazy val serial4sOtel4s = crossProject(JVMPlatform, JSPlatform, NativePlatform)
+  .crossType(CrossType.Full)
+  .in(file("serial4s-otel4s"))
+  .dependsOn(serial4s)
+  .settings(
+    mimaFailOnNoPrevious := false,
+    name                 := "serial4s-otel4s",
+    libraryDependencies ++= Seq(otel4sCoreTrace, otel4sCoreMetrics)
+  )
+  .jvmSettings(
+    scalacOptions ++= Seq("-release", "22"),
+    libraryDependencies ++= Seq(
+      munit,
+      munitCatsEffect,
+      catsEffectTestkit,
+      otel4sOteljavaTestkit
+    )
+  )
+
 lazy val root = rootProject
-  .aggregate(serial4s.jvm, serial4s.js, serial4s.native)
+  .aggregate(
+    serial4s.jvm,
+    serial4s.js,
+    serial4s.native,
+    serial4sOtel4s.jvm,
+    serial4sOtel4s.js,
+    serial4sOtel4s.native
+  )
   .settings(
     name           := "serial4s-root",
     publish / skip := true

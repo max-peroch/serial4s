@@ -90,6 +90,30 @@ The public types are in `serial4s` (`Serial`), `serial4s.port` (`SerialPort`),
 `serial4s.settings` (what you choose), `serial4s.errors` (what can go wrong) and
 `serial4s.discovery` (`PortEvent`).
 
+## Observability
+
+`serial4s-otel4s` (not released yet) wraps a `Serial` with [otel4s](https://typelevel.org/otel4s/),
+for the JVM, Scala Native and Scala.js:
+
+```scala
+import serial4s.otel4s.OtelSerial
+
+Serial.make[IO].flatMap {
+  case Left(error)   => IO.println(s"not supported here: $error")
+  case Right(serial) =>
+    OtelSerial(serial, tracer, meter).flatMap(_.open("/dev/cu.usbmodem1").use(...))
+}
+```
+
+- **Spans:** `serial4s.open`, `serial4s.list` and `serial4s.write`, children of the current span.
+  An error returned as a value fails the span, with the case as `error.type`. A read has no span: it
+  waits for the device, so a port that listens all day would be one span that lasts all day.
+- **Metrics:** `serial4s.operation.duration` (ms), `serial4s.operation.failures`,
+  `serial4s.io.bytes` (by direction), `serial4s.ports.open` and `serial4s.port.events` (from `watch`).
+- **Privacy:** the bytes are never recorded, only their count. The port's path and its line
+  settings are attributes of the spans, never of the metrics, so a port that comes back under a new
+  name does not multiply the series.
+
 ## Testing
 
 `sbt testFull` runs the JVM, Scala Native and Scala.js suites. Scala Native needs clang, and the

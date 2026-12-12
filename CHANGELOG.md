@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`serial4s-otel4s`**: `OtelSerial(serial, tracer, meter)` reports a `Serial` to OpenTelemetry
+  through otel4s, on the JVM, Scala Native and Scala.js. Spans for `open`, `list` and `write`;
+  metrics for duration, failures, bytes, open ports and port events. The bytes are never recorded.
+  Its tests run on the JVM only (they read the spans through the OpenTelemetry Java testkit).
+
 ## [0.3.0] - 2026-12-05
 
 serial4s for Scala Native and Scala.js.

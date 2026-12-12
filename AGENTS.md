@@ -15,6 +15,14 @@ against the real C calls). The sbt projects are `serial4sJVM`, `serial4sNative` 
 Each platform has its own `ffi` with the same class names and methods (`Syscalls`, `Libc`,
 `Kernel32`), so the code above it is shared.
 
+`serial4s-otel4s/` (`CrossType.Full`; sbt projects `serial4sOtel4sJVM`, `serial4sOtel4sNative`,
+`serial4sOtel4sJS`) is `OtelSerial(serial, tracer, meter): F[Serial[F]]`, a decorator over the
+public `Serial` and `SerialPort`, in the package `serial4s.otel4s`. Everything is in `shared/`; its
+tests are in `jvm/` only, since they read spans through the OpenTelemetry Java testkit. They run over
+a fake `Backend` and `Device`, no port. Metric attributes stay few and fixed (operation, result,
+`error.type`, direction): the path goes on spans only. Never record bytes. It has no
+`againstLastRelease` until the first release of the artifact: add it then.
+
 The style rules are in [`.claude/rules/`](.claude/rules): follow them. They are written
 with concrete `IO`, but the library API is generic in `F[_]` (tagless final): read `IO` in
 a rule as `F`. Ask for the weakest typeclass that does the job (`Sync`, `Async` where
