@@ -4,7 +4,7 @@ object Dependencies {
 
   private val catsEffectVersion = "3.7.1"
   private val fs2Version        = "3.16.0"
-  private val otel4sVersion     = "1.2.0"
+  private val otel4sVersion     = "1.3.0"
 
   // Effects & streaming
   val catsEffect = "org.typelevel" %% "cats-effect" % catsEffectVersion
